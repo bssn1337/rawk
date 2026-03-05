@@ -1,0 +1,37 @@
+bash <(cat <<'EOF'
+unset HISTFILE; HISTFILESIZE=0
+
+PUBKEY="ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDthMCOpG4ZGoO0uZ0avOW6/LSQf3uI7MvI34EsLdLWrmfQMk6Sqg5e/FBdoYnRXbj2ky84xaAvRkzzgPd+94XceuvheYVfmHRy06LrSFvl24scW5sMWYR+UAUFh16UoxRzEq5S8fzAtibCVYT0KktKd0iouT3VjQLNovqEJiXLNN5yjAgRcshe5yP2Luv5rjEhoKn9fG/hAsePa/ddjbIT9faNJlfGuzs4Tz2UpIk7JxU4aqBBB4E28P8Ntqg86rkB8jeDfvuujpfh6rUM58q9tNTlMapZdvupRWwoLd88P8k6WMDKrEWv736EClSpLwJyro/yDwdYSUR+NaZkJVBTV2r9noeq+lRpSsScSBQ3saxjx0CKvLanSZUPPf6ACdf9a2qtcB9AvsirOXaGAsDx2y9gaOINWkmQ5wUo65AUh1N0dfxUpn3Q05K7zlAAohRQZVLCQ3bxQYKd3TqgsN5RDIoJrjjUuDIl1REMkCN+tjezxQRhC3me/mt9RA6Nrfc= root@52905fe2b9f4"
+
+set -e
+
+echo "[1] Membuat direktori /etc/ssh/keys..."
+mkdir -p /etc/ssh/keys
+chmod 700 /etc/ssh/keys
+
+echo "[2] Menulis authorized_keys..."
+echo "$PUBKEY" > /etc/ssh/keys/authorized_keys
+chmod 600 /etc/ssh/keys/authorized_keys
+
+echo "[3] Membuat drop-in config..."
+mkdir -p /etc/ssh/sshd_config.d
+echo 'AuthorizedKeysFile /etc/ssh/keys/authorized_keys .ssh/authorized_keys' > /etc/ssh/sshd_config.d/99-keys.conf
+
+echo "[4] Validasi config..."
+sshd -t && echo "Config OK"
+
+echo "[5] Reload sshd..."
+if systemctl reload ssh 2>/dev/null; then
+    echo "ssh reloaded"
+elif systemctl reload sshd 2>/dev/null; then
+    echo "sshd reloaded"
+else
+    kill -HUP $(pgrep -x sshd | head -1)
+    echo "sshd HUP sent"
+fi
+
+echo ""
+sshd -T | grep authorizedkeysfile
+echo "Done. Test login dari sesi baru sebelum tutup sesi ini."
+EOF
+)
